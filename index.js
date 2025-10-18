@@ -23,7 +23,7 @@ class DemoApp {
     try {
       await ErrorZen.init({
         // DSN format: grpc://AccessKey@host:port or just AccessKey
-        dsn: "grpc://demo-project-key@localhost:50051",
+        dsn: "testappKCztD5UuH-6yYL-igzpRoEA0h",
         environment: process.env.NODE_ENV || "development",
         debug: true,
         autoCapture: true,

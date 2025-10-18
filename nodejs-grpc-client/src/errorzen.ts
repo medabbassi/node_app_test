@@ -343,17 +343,11 @@ class ErrorZen {
       id: errorId,
       system_id: this.systemId,
       reporter_id: this.reporterId,
-      project_id: this.projectId || '',
-      organization_id: this.organizationId || '',
       message,
       stack_trace: stackTrace,
       severity,
-      timestamp: new Date().toISOString(),
-      environment: this.config.environment,
-      tags: JSON.stringify(context?.tags || {}),
-      extra: JSON.stringify(context?.extra || {}),
-      user_context: JSON.stringify(context?.user || {}),
-      request_context: JSON.stringify(context?.request || {}),
+      project_id: this.projectId || '',
+      organization_id: this.organizationId || '',
     };
 
     return new Promise((resolve, reject) => {
