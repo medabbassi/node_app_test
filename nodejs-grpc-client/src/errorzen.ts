@@ -30,6 +30,16 @@ export type ErrorSeverity = 'fatal' | 'error' | 'warning' | 'info' | 'debug';
  * Error context data
  */
 export interface ErrorContext {
+  /** File location information */
+  fileName?: string;
+  lineNumber?: number;
+  columnNumber?: number;
+  codeBlock?: string;
+  
+  /** Error details */
+  errorName?: string;
+  errorCode?: string;
+  
   /** Custom tags */
   tags?: Record<string, string>;
   /** Extra metadata */
@@ -46,6 +56,8 @@ export interface ErrorContext {
     method?: string;
     headers?: Record<string, string>;
     data?: any;
+    userAgent?: string;
+    ipAddress?: string;
   };
 }
 
@@ -199,7 +211,7 @@ class ErrorZen {
 
     // Otherwise, treat it as just an access key
     return {
-      host: 'localhost',
+      host: '192.168.0.159',
       port: 50051,
       accessKey: dsn,
     };
@@ -339,6 +351,45 @@ class ErrorZen {
     const message = error instanceof Error ? error.message : error;
     const stackTrace = error instanceof Error ? error.stack || '' : '';
 
+    // Extract file and line information from stack trace
+    const stack = stackTrace;
+    const stackLines = stack.split('\n');
+    const callerLine = stackLines[1] || '';
+    const stackMatch = callerLine.match(/\((.+):(\d+):(\d+)\)/) || 
+                       callerLine.match(/at (.+):(\d+):(\d+)/);
+    
+    const fileName = stackMatch ? stackMatch[1] : 'unknown';
+    const lineNumber = stackMatch ? parseInt(stackMatch[2]) : 0;
+    const columnNumber = stackMatch ? parseInt(stackMatch[3]) : 0;
+
+    // Build enhanced context object
+    const errorContext = {
+      file_name: context?.fileName || fileName,
+      line_number: context?.lineNumber || lineNumber,
+      column_number: context?.columnNumber || columnNumber,
+      code_block: context?.codeBlock || stack,
+      error_name: context?.errorName || (error instanceof Error ? error.name : 'Error'),
+      error_code: context?.errorCode || (error as any).code || '',
+      tags: this.convertToStringMap(context?.tags || {}),
+      extra: this.convertToStringMap(context?.extra || {}),
+      user: context?.user ? {
+        id: context.user.id || '',
+        email: context.user.email || '',
+        username: context.user.username || '',
+      } : undefined,
+      request: context?.request ? {
+        url: context.request.url || '',
+        method: context.request.method || '',
+        headers: this.convertToStringMap(context.request.headers || {}),
+        body: typeof context.request.data === 'string' 
+          ? context.request.data 
+          : JSON.stringify(context.request.data || ''),
+        user_agent: context.request.userAgent || context.request.headers?.['user-agent'] || '',
+        ip_address: context.request.ipAddress || '',
+      } : undefined,
+      timestamp: new Date().toISOString(),
+    };
+
     const request = {
       id: errorId,
       system_id: this.systemId,
@@ -348,6 +399,7 @@ class ErrorZen {
       severity,
       project_id: this.projectId || '',
       organization_id: this.organizationId || '',
+      context: errorContext,
     };
 
     return new Promise((resolve, reject) => {
@@ -366,6 +418,17 @@ class ErrorZen {
         }
       );
     });
+  }
+
+  /**
+   * Convert any object to a string map for proto compatibility
+   */
+  private convertToStringMap(obj: Record<string, any>): Record<string, string> {
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(obj)) {
+      result[key] = typeof value === 'string' ? value : JSON.stringify(value);
+    }
+    return result;
   }
 
   /**
